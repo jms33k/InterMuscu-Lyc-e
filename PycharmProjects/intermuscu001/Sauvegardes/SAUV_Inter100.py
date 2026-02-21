@@ -1,0 +1,231 @@
+import sqlite3
+import random
+
+########################################################
+# Création de la base de données #######################
+########################################################
+
+db = sqlite3.connect("mydb100.db")
+
+# Création curseur pour éxécuter les requêtes
+cursor = db.cursor()
+
+# Activer les clés étrangères
+cursor.execute("PRAGMA foreign_keys = ON;")
+
+# Création requête pour générer la table (userapp)
+cursor.execute("""
+CREATE TABLE IF NOT EXISTS userapp (
+    idfriend INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    user TEXT NOT NULL,
+    phonetel TEXT,
+    date_creation TEXT DEFAULT (datetime('now', 'localtime'))
+)
+""")
+
+# Insertion ligne
+# cursor.execute("INSERT INTO userapp (user, phonetel) VALUES (?, ?)", ('JAMES', '0612345678'))
+# cursor.execute("INSERT INTO userapp (user, phonetel) VALUES (?, ?)", ('TOTO', '06546655665'))
+
+# Création de la table friends
+cursor.execute("""
+CREATE TABLE IF NOT EXISTS friends (
+    idmate INTEGER NOT NULL,
+    idfriend INTEGER NOT NULL,
+    FOREIGN KEY (idfriend) REFERENCES userapp(idfriend)
+)
+""")
+
+# Insertion ligne
+# cursor.execute("INSERT INTO friends (idmate, idfriend) VALUES (?, ?)", (1, 2))
+
+# Création de la table training
+cursor.execute("""
+CREATE TABLE IF NOT EXISTS training (
+    keytraining INTEGER PRIMARY KEY,
+    zone TEXT NOT NULL,
+    exo TEXT NOT NULL,
+    nbser INTEGER NOT NULL,
+    nbrep INTEGER NOT NULL
+)
+""")
+
+# cursor.execute("INSERT INTO training (keytraining, zone, exo, nbser, nbrep) VALUES (?, ?, ?, ?, ?)", (1, 'Bras', 'Larry Scott', 4, 8))
+# cursor.execute("INSERT INTO training (keytraining, zone, exo, nbser, nbrep) VALUES (?, ?, ?, ?, ?)", (2, 'Jambes', 'Presse', 3, 10))
+# cursor.execute("INSERT INTO training (keytraining, zone, exo, nbser, nbrep) VALUES (?, ?, ?, ?, ?)", (3, 'Jambes', 'Leg curl', 3, 10))
+# cursor.execute("INSERT INTO training (keytraining, zone, exo, nbser, nbrep) VALUES (?, ?, ?, ?, ?)", (4, 'Pectoraux', 'Butterfly', 4, 5))
+
+# Création de la table challenge
+cursor.execute("""
+CREATE TABLE IF NOT EXISTS challenge (
+    idchallenge INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    keytraining INTEGER NOT NULL,
+    idfriend INTEGER NOT NULL,
+    FOREIGN KEY (keytraining) REFERENCES training(keytraining),
+    FOREIGN KEY (idfriend) REFERENCES userapp(idfriend)
+)
+""")
+# Insertion ligne
+# cursor.execute("INSERT INTO challenge (keytraining, idfriend) VALUES (?, ?)", (1, 1))
+
+# Création de la table histochallenge enregistrement de l'historique des challenges proposés à un utilisateur
+cursor.execute("""
+CREATE TABLE IF NOT EXISTS histochallenge (
+    histoidchallenge INTEGER NOT NULL,
+    histoidfriend INTEGER NOT NULL,
+    histouser TEXT,
+    histophonetel TEXT,
+    histokeytraining INTEGER NOT NULL,
+    histozone TEXT,
+    histoexo TEXT,
+    histonbser INTEGER,
+    histonbrep INTEGER,
+    histovalid BOOLEAN NOT NULL,
+    FOREIGN KEY (histoidchallenge) REFERENCES challenge(idchallenge)
+)
+""")
+
+# Copier les lignes enrichies dans histochallenge
+# cursor.execute("""
+# INSERT INTO histochallenge (
+#    histoidchallenge, histokeytraining, histoidfriend,
+#    histouser, histophonetel, histozone, histoexo, histonbser, histonbrep,
+#    histovalid
+#)
+#SELECT
+#    c.idchallenge,
+#    c.keytraining,
+#    u.idfriend,
+#    u.user,
+#    u.phonetel,
+#    t.zone,
+#    t.exo,
+#    t.nbser,
+#    t.nbrep,
+#    0  -- histovalid False
+#FROM challenge c
+#JOIN userapp u ON c.idfriend = u.idfriend
+#JOIN training t ON c.keytraining = t.keytraining
+#""")
+
+#db.commit()
+
+## 2️⃣ Vider la table challenge
+#cursor.execute("PRAGMA foreign_keys = OFF")
+#cursor.execute("DELETE FROM challenge")
+#cursor.execute("PRAGMA foreign_keys = ON")
+
+db.commit()
+
+################################################################################################################
+# Interface utilisateur ########################################################################################
+################################################################################################################
+
+userexist = input("Bonjour, avez-vous déjà un user ? (O/N) ")
+if userexist == "N":
+    print("OK")
+    userchoice = input("Définissez votre pseudo : ")
+    # Ajout du pseudo à la table userapp
+    # Insertion ligne
+    cursor.execute("INSERT INTO userapp (user) VALUES (?)", (userchoice,))
+    db.commit()
+    cursor.execute("SELECT idfriend FROM userapp WHERE user = ?", (userchoice,))
+    user_id = cursor.fetchone()[0]
+    print("Votre ID sera :", user_id)
+
+elif userexist == "O":
+    user_id = input("Indiquez votre ID : ")
+    user_id = int(user_id)
+
+actionchoice = ""
+
+while actionchoice != "4" :
+
+    actionchoice = input("OK; que souhaitez-vous faire ? "
+    "(1 = obtenir un nouveau challenge, 2 = retrouver et valider un challenge; 3 = identifier un nouvel ami; 4 = exit) : "
+    )
+
+    if actionchoice == "1":
+        # Insertion ligne dans la table challenge
+
+        # Récupérer tous les keytraining disponibles
+        cursor.execute("SELECT keytraining FROM training")
+        keys = [row[0] for row in cursor.fetchall()]
+        # Choisir un keytraining au hasard
+        keytrainingrd = random.choice(keys)
+
+        cursor.execute(
+            "INSERT INTO challenge (keytraining, idfriend) VALUES (?, ?)",
+            (keytrainingrd, user_id)
+            )
+        print("Challenge ajouté pour l'utilisateur", user_id)
+
+        # Récupération du détail du challenge
+        cursor.execute("SELECT zone FROM training WHERE keytraining = ?", (keytrainingrd,))
+        zone = cursor.fetchone()[0]
+        cursor.execute("SELECT exo FROM training WHERE keytraining = ?", (keytrainingrd,))
+        exo = cursor.fetchone()[0]
+        cursor.execute("SELECT nbser FROM training WHERE keytraining = ?", (keytrainingrd,))
+        nbser = cursor.fetchone()[0]
+        cursor.execute("SELECT nbrep FROM training WHERE keytraining = ?", (keytrainingrd,))
+        nbrep = cursor.fetchone()[0]
+
+        print("Voici votre challenge : Partie du corps à travailler :", zone, "/ Exercice :", exo," / Nombre de série :", nbser, "/ Nombre de répétitions :", nbrep )
+
+        cursor.execute("""
+        INSERT INTO histochallenge (
+            histoidchallenge, histokeytraining, histoidfriend,
+            histouser, histophonetel, histozone, histoexo, histonbser, histonbrep,
+            histovalid
+        )
+        SELECT 
+            c.idchallenge,
+            c.keytraining,
+            u.idfriend,
+            u.user,
+            u.phonetel,
+            t.zone,
+            t.exo,
+            t.nbser,
+            t.nbrep,
+            0  -- histovalid False
+        FROM challenge c
+        JOIN userapp u ON c.idfriend = u.idfriend
+        JOIN training t ON c.keytraining = t.keytraining
+        """)
+
+        db.commit()
+
+        # 2️⃣ Vider la table challenge
+        cursor.execute("PRAGMA foreign_keys = OFF")
+        cursor.execute("DELETE FROM challenge")
+        cursor.execute("PRAGMA foreign_keys = ON")
+
+        db.commit()
+
+    elif actionchoice == "2":
+
+        # Récupérer toutes les lignes non validées pour cet utilisateur
+        cursor.execute("""
+            SELECT *
+            FROM histochallenge
+            WHERE histoidfriend = ? AND histovalid = 0
+        """, (user_id,))
+
+        rows = cursor.fetchall()
+
+        # Afficher le résultat
+        if rows:
+            for row in rows:
+                print(row)
+        else:
+            print("Aucun challenge en attente pour cet utilisateur.")
+
+    elif actionchoice == "3":
+        print("Fonction nouvel ami pas encore implémentée.")
+
+    elif actionchoice == "4":
+        print("Au revoir")
+
+    else:
+        print("Choix invalide.")
